@@ -1,0 +1,890 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Flixly - Stream Movies & TV Shows</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=Montserrat:wght@400;500;600;700;800&family=Playfair+Display:wght@700;800&display=swap" rel="stylesheet">
+    <style>
+        * { font-family: 'Poppins', 'Montserrat', sans-serif; -webkit-tap-highlight-color: transparent; }
+        body { background-color: #0d0c11; color: #ffffff; padding-bottom: 70px; }
+        h1, h2, h3, .section-title { font-family: 'Playfair Display', 'Poppins', serif; }
+        .gradient-overlay { background: linear-gradient(to top, #0d0c11 5%, rgba(13, 12, 17, 0.5) 50%, rgba(13, 12, 17, 0.8) 100%); }
+        .glass-btn { background: rgba(255, 255, 255, 0.1); backdrop-filter: blur(10px); border: 1px solid rgba(255, 255, 255, 0.1); }
+        .brand-gradient { background: linear-gradient(135deg, #ff2a5f 0%, #9a1f6e 100%); }
+        .progress-bar { transition: width 10s linear; }
+        
+        @keyframes fadeUp { 0% { opacity: 0; transform: translateY(30px); } 100% { opacity: 1; transform: translateY(0); } }
+        .animate-fade-up { animation: fadeUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+        .window-pane { background-color: #0d0c11; z-index: 60; }
+        .section-title { font-size: 1.2rem; font-weight: 800; margin-bottom: 1rem; text-transform: uppercase; letter-spacing: 0.05em; }
+        
+        .horizontal-carousel { display: flex; flex-direction: row; gap: 14px; overflow-x: auto; overflow-y: hidden; scroll-behavior: smooth; padding: 10px 0; margin: 0 -10px; -webkit-overflow-scrolling: touch; }
+        .horizontal-carousel::-webkit-scrollbar { display: none; }
+        
+        .card-group { display: flex; flex-direction: column; gap: 7px; cursor: pointer; transition: transform 0.25s ease; flex: 0 0 auto; width: 135px; }
+        .card-group:active { transform: scale(0.95); }
+        .card-poster { position: relative; width: 100%; aspect-ratio: 2/3; border-radius: 12px; overflow: hidden; background: rgba(255, 255, 255, 0.1); }
+        .card-poster img { width: 100%; height: 100%; object-fit: cover; }
+        .card-rating { position: absolute; top: 7px; right: 7px; background: rgba(0, 0, 0, 0.8); backdrop-filter: blur(8px); padding: 3px 5px; border-radius: 6px; font-size: 9px; font-weight: 700; color: #fbbf24; display: flex; align-items: center; gap: 3px; }
+        .card-title { font-size: 0.72rem; font-weight: 600; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .card-year { color: rgba(255, 255, 255, 0.45); font-size: 0.62rem; font-weight: 500; }
+        
+        .loading-spinner { display: flex; justify-content: center; align-items: center; padding: 28px; width: 100%; }
+        .spinner { width: 40px; height: 40px; border: 4px solid rgba(255, 42, 95, 0.2); border-top-color: #ff2a5f; border-radius: 50%; animation: spin 1s linear infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        
+        .load-more-box { background: linear-gradient(135deg, #ff2a5f 0%, #c9184a 100%); border-radius: 16px; padding: 16px 30px; margin: 24px auto; max-width: 250px; text-align: center; cursor: pointer; transition: all 0.4s ease; box-shadow: 0 8px 32px rgba(255, 42, 95, 0.45); display: block; }
+        .load-more-box:active { transform: translateY(2px) scale(0.98); }
+        .load-more-box.hidden { display: none; }
+        .load-more-text { color: #ffffff; font-weight: 700; font-size: 0.85rem; letter-spacing: 0.15em; text-transform: uppercase; }
+        
+        .hide-scroll::-webkit-scrollbar { display: none; }
+        .hide-scroll { -ms-overflow-style: none; scrollbar-width: none; }
+
+        .custom-select {
+            appearance: none;
+            background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e");
+            background-repeat: no-repeat;
+            background-position: right 1rem center;
+            background-size: 1em;
+        }
+        .custom-select option { background-color: #15131a; color: #ffffff; }
+
+        /* Fullscreen styles */
+        #video-container:-webkit-full-screen { width: 100vw; height: 100vh; background: #000; }
+        #video-container:-moz-full-screen { width: 100vw; height: 100vh; background: #000; }
+        #video-container:fullscreen { width: 100vw; height: 100vh; background: #000; }
+    </style>
+</head>
+<body class="overflow-x-hidden">
+
+    <header class="fixed top-0 left-0 right-0 z-40 flex items-center justify-between px-4 py-3 bg-gradient-to-b from-black/90 via-black/60 to-transparent">
+        <div class="flex items-center gap-2 cursor-pointer" onclick="switchTab('home')">
+            <span class="text-2xl font-black tracking-wider text-transparent bg-clip-text brand-gradient" style="font-family: 'Playfair Display', serif;">FLIXLY</span>
+        </div>
+        
+        <div id="search-container" class="hidden flex-1 max-w-md mx-4 relative transition-all">
+            <input type="text" id="search-input" placeholder="Search movies or shows..." class="w-full bg-white/10 backdrop-blur-md border border-white/10 rounded-full py-2 pl-4 pr-10 text-sm focus:outline-none focus:border-[#ff2a5f] transition text-white">
+            <button id="search-query-btn" class="absolute right-3 top-2.5 text-gray-400 hover:text-white">
+                <i class="fa-solid fa-magnifying-glass text-sm"></i>
+            </button>
+        </div>
+
+        <button id="toggle-search-btn" class="w-10 h-10 rounded-full flex items-center justify-center text-gray-200 hover:text-white transition">
+            <i class="fa-solid fa-magnifying-glass text-lg" id="search-icon"></i>
+        </button>
+    </header>
+
+    <div id="grid-window" class="fixed inset-0 window-pane hidden overflow-y-auto pt-20 px-4 pb-24 z-[45]">
+        <div class="flex items-center gap-3 mb-6">
+            <button onclick="switchTab('home')" class="w-10 h-10 glass-btn rounded-full flex items-center justify-center text-white active:scale-90 transition">
+                <i class="fa-solid fa-arrow-left"></i>
+            </button>
+            <h2 id="grid-title" class="text-lg font-bold tracking-widest text-white uppercase" style="font-family: 'Playfair Display', serif;">TITLE</h2>
+        </div>
+        <div id="grid-container" class="grid grid-cols-2 sm:grid-cols-3 gap-4"></div>
+        
+        <div id="grid-load-more" class="hidden mt-8 mb-4 flex justify-center">
+            <button onclick="loadMoreGridItems()" class="px-8 py-3 rounded-xl brand-gradient text-white font-bold text-sm shadow-lg active:scale-95 transition">
+                LOAD MORE
+            </button>
+        </div>
+    </div>
+
+    <main id="main-hero-section" class="relative w-full h-[65vh] md:h-[80vh] flex items-end">
+        <div id="hero-bg" class="absolute inset-0 bg-cover bg-center transition-all duration-1000 ease-in-out scale-105"></div>
+        <div class="absolute inset-0 gradient-overlay"></div>
+
+        <div class="relative z-10 w-full px-4 pb-8 max-w-2xl">
+            <div id="hero-content-box" class="opacity-0">
+                <div class="flex flex-wrap items-center gap-2 mb-3 text-[10px] font-bold tracking-wider uppercase">
+                    <span class="px-2 py-1 rounded bg-[#ff2a5f] text-white flex items-center gap-1">
+                        <span id="hero-status-label">TRENDING</span>
+                    </span>
+                    <span class="text-amber-400 flex items-center gap-1">
+                        <i class="fa-solid fa-star"></i> <span id="hero-rating">0.0</span>
+                    </span>
+                    <span id="hero-year" class="text-gray-300">2026</span>
+                </div>
+
+                <h1 id="hero-title" class="text-3xl md:text-5xl font-extrabold tracking-wide mb-2 leading-tight drop-shadow-lg line-clamp-2">
+                    Loading...
+                </h1>
+                <p id="hero-overview" class="text-gray-300 text-xs md:text-sm line-clamp-2 mb-5 font-medium leading-relaxed">
+                    Please wait while the streaming catalog is synchronized...
+                </p>
+
+                <div class="flex items-center gap-3">
+                    <button id="play-btn" class="flex-1 px-6 py-3 rounded-full brand-gradient text-white font-bold text-sm flex items-center justify-center gap-2 active:scale-95 transition shadow-lg shadow-pink-500/30">
+                        <i class="fa-solid fa-play"></i> PLAY
+                    </button>
+                    <button id="add-watchlist-btn" class="w-12 h-12 rounded-full glass-btn text-white flex items-center justify-center active:scale-95 transition">
+                        <i class="fa-solid fa-plus text-lg" id="watchlist-icon"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="absolute bottom-4 left-4 z-20 flex items-center gap-1.5" id="carousel-dots"></div>
+        <div class="absolute bottom-0 left-0 h-[2px] brand-gradient progress-bar" id="timeline-bar" style="width: 0%;"></div>
+    </main>
+
+    <main id="sections-container" class="relative w-full px-4 pb-8 pt-4 hidden"></main>
+
+    <div id="load-more-box">
+        <div class="load-more-box" onclick="loadMoreSections()">
+            <span class="load-more-text">LOAD MORE</span>
+        </div>
+    </div>
+
+    <div id="player-view" class="fixed inset-0 window-pane hidden overflow-y-auto pt-16 pb-28 z-[60] bg-[#0d0c11]">
+        
+        <div class="px-4 absolute top-4 left-0 z-50">
+            <button onclick="closePlayer()" class="w-10 h-10 bg-black/50 backdrop-blur-md rounded-full text-white flex items-center justify-center active:scale-90 transition">
+                <i class="fa-solid fa-arrow-left"></i>
+            </button>
+        </div>
+
+        <div id="video-container" class="w-full aspect-video bg-black shadow-2xl relative border-b border-white/5 overflow-hidden group">
+            
+            <iframe id="video-iframe" class="w-full h-full border-0 transition-transform duration-300 origin-center" 
+                allowfullscreen="true" webkitallowfullscreen="true" mozallowfullscreen="true" 
+                allow="autoplay; encrypted-media; fullscreen" referrerpolicy="origin">
+            </iframe>
+
+            <div class="absolute top-4 right-4 flex items-center gap-2 z-50">
+                <!-- 3-Way Fit/Stretch/Crop Button -->
+                <button onclick="toggleFitScreen()" id="fit-btn" class="bg-black/60 backdrop-blur-md border border-white/10 text-white px-3 py-1.5 rounded-lg flex items-center justify-center gap-2 text-xs font-bold shadow-lg active:scale-95 transition opacity-80 hover:opacity-100 hidden">
+                    <i class="fa-solid fa-compress"></i> Fit
+                </button>
+
+                <!-- Custom Force Fullscreen Button -->
+                <button onclick="forceCustomFullscreen()" class="bg-black/60 backdrop-blur-md border border-white/10 text-white px-3 py-1.5 rounded-lg flex items-center justify-center gap-2 text-xs font-bold shadow-lg active:scale-95 transition opacity-80 hover:opacity-100">
+                    <i class="fa-solid fa-expand"></i> Fullscreen
+                </button>
+            </div>
+        </div>
+
+        <div id="tv-show-selector" class="w-full px-4 mt-4 hidden">
+            <div class="bg-[#15131a] rounded-2xl p-4 shadow-lg border border-white/5">
+                <div class="grid grid-cols-2 gap-3 mb-3">
+                    <div>
+                        <select id="season-select" class="custom-select w-full bg-[#0d0c11] border border-white/10 text-white text-xs font-bold rounded-xl px-3 py-2.5 focus:outline-none focus:border-[#ff2a5f] transition" onchange="onSeasonChange()"></select>
+                    </div>
+                    <div>
+                        <select id="episode-select" class="custom-select w-full bg-[#0d0c11] border border-white/10 text-white text-xs font-bold rounded-xl px-3 py-2.5 focus:outline-none focus:border-[#ff2a5f] transition" onchange="onEpisodeChange()"></select>
+                    </div>
+                </div>
+
+                <div class="flex gap-3 items-center bg-[#0d0c11] rounded-xl p-2 border border-white/5">
+                    <div class="w-24 h-14 shrink-0 rounded-lg overflow-hidden bg-gray-800 relative">
+                        <img id="ep-img" src="" class="w-full h-full object-cover">
+                    </div>
+                    <div class="flex-1 overflow-hidden">
+                        <h4 id="ep-title" class="text-white text-[11px] font-bold line-clamp-1 mb-0.5">Loading...</h4>
+                        <p id="ep-desc" class="text-[9px] text-gray-500 line-clamp-2 leading-tight"></p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="max-w-3xl mx-auto w-full px-4 mt-5">
+            <div class="mb-6">
+                <div class="flex flex-wrap gap-2">
+                    <button id="btn-server-1" onclick="changeServer(1)" class="flex-1 bg-[#ff2a5f] border border-[#ff2a5f] text-white px-3 py-2.5 rounded-xl text-xs font-bold transition flex justify-center items-center gap-1.5 shadow-lg shadow-pink-500/10">
+                        <i class="fa-solid fa-play"></i> Server 1
+                    </button>
+                    <button id="btn-server-2" onclick="changeServer(2)" class="flex-1 bg-white/5 border border-white/10 px-3 py-2.5 rounded-xl text-xs font-semibold text-gray-300 transition flex items-center justify-center gap-1.5">
+                        <i class="fa-solid fa-bolt text-yellow-400"></i> Server 2
+                    </button>
+                    <button id="btn-server-3" onclick="changeServer(3)" class="flex-1 bg-white/5 border border-white/10 px-3 py-2.5 rounded-xl text-xs font-semibold text-gray-300 transition flex items-center justify-center gap-1.5">
+                        <i class="fa-solid fa-layer-group text-blue-400"></i> Smashy
+                    </button>
+                </div>
+            </div>
+
+            <div id="detailed-info-container" class="space-y-5 pt-2">
+                <div class="loading-spinner"><div class="spinner"></div></div>
+            </div>
+        </div>
+
+        <div class="fixed bottom-0 left-0 right-0 p-4 bg-gradient-to-t from-[#0d0c11] via-[#0d0c11]/95 to-transparent flex items-center justify-between z-50 landscape:hidden">
+            <button onclick="toggleWatchlistFromPlayer()" id="floating-watchlist-btn" class="flex-1 bg-white/10 border border-white/10 text-white font-bold py-3.5 rounded-full flex items-center justify-center gap-2 backdrop-blur-md active:scale-95 transition">
+                <i class="fa-solid fa-plus" id="player-wl-icon"></i> Add to Watchlist
+            </button>
+        </div>
+
+    </div>
+
+    <nav class="fixed bottom-0 left-0 right-0 z-50 bg-[#0d0c11]/95 backdrop-blur-lg border-t border-white/10 flex justify-around items-center pt-2 pb-3 px-2 landscape:hidden">
+        <button onclick="switchTab('home')" id="nav-home" class="flex flex-col items-center gap-1 p-2 text-[#ff2a5f] transition">
+            <i class="fa-solid fa-house text-lg"></i>
+            <span class="text-[10px] font-medium">Home</span>
+        </button>
+        <button onclick="switchTab('movies')" id="nav-movies" class="flex flex-col items-center gap-1 p-2 text-gray-500 hover:text-gray-300 transition">
+            <i class="fa-solid fa-film text-lg"></i>
+            <span class="text-[10px] font-medium">Movies</span>
+        </button>
+        <button onclick="switchTab('tv')" id="nav-tv" class="flex flex-col items-center gap-1 p-2 text-gray-500 hover:text-gray-300 transition">
+            <i class="fa-solid fa-tv text-lg"></i>
+            <span class="text-[10px] font-medium">TV Shows</span>
+        </button>
+        <button onclick="switchTab('watchlist')" id="nav-watchlist" class="flex flex-col items-center gap-1 p-2 text-gray-500 hover:text-gray-300 transition relative">
+            <i class="fa-solid fa-user text-lg"></i>
+            <span class="text-[10px] font-medium">Me</span>
+            <span id="watchlist-count" class="absolute top-0 right-1 bg-[#ff2a5f] text-white text-[8px] font-bold px-1.5 py-0.5 rounded-full hidden">0</span>
+        </button>
+    </nav>
+
+    <script>
+        const API_KEY = 'd3a8b762c1c9cbf6e8d16b223a94614f';
+        const BASE_URL = 'https://api.themoviedb.org/3';
+        const IMG_URL = 'https://image.tmdb.org/t/p/original';
+        
+        let currentData = [];
+        let currentIndex = 0;
+        let carouselInterval;
+        let watchlist = JSON.parse(localStorage.getItem('flixly_watchlist')) || [];
+        
+        let currentGridType = '';
+        let currentGridQuery = '';
+        let currentGridPage = 1;
+        let isGridLoading = false;
+
+        let sectionsAdded = 0;
+        let maxSectionsPerBatch = 3;
+        let isLoading = false;
+        let moviePage = 1;
+        let tvPage = 1;
+        let trendingPage = 1;
+        
+        let currentPlayingItem = null;
+        let selectedSeason = 1;
+        let selectedEpisode = 1;
+        let currentEpisodesData = [];
+
+        // Fit Screen State: 0 = Fit, 1 = Stretch, 2 = Crop
+        let fitMode = 0; 
+
+        const trendingNames = ["Trending Today", "Hot This Week", "Viral Hits"];
+        const movieNames = ["Popular Movies", "Box Office", "Cinematic Magic"];
+        const tvNames = ["Top TV Shows", "Binge Watch", "Series Highlights"];
+
+        const sectionsContainer = document.getElementById('sections-container');
+        const loadMoreBox = document.getElementById('load-more-box');
+        const heroBg = document.getElementById('hero-bg');
+        const heroContentBox = document.getElementById('hero-content-box');
+        const heroTitle = document.getElementById('hero-title');
+        const heroRating = document.getElementById('hero-rating');
+        const heroYear = document.getElementById('hero-year');
+        const heroOverview = document.getElementById('hero-overview');
+        const playBtn = document.getElementById('play-btn');
+        const addWatchlistBtn = document.getElementById('add-watchlist-btn');
+        const watchlistIcon = document.getElementById('watchlist-icon');
+        const carouselDots = document.getElementById('carousel-dots');
+        const timelineBar = document.getElementById('timeline-bar');
+        const searchContainer = document.getElementById('search-container');
+        const searchInput = document.getElementById('search-input');
+        const searchIcon = document.getElementById('search-icon');
+        const gridWindow = document.getElementById('grid-window');
+        const gridTitle = document.getElementById('grid-title');
+        const gridContainer = document.getElementById('grid-container');
+
+        window.addEventListener('DOMContentLoaded', () => {
+            updateWatchlistCount();
+            fetchHeroData();
+            setupSearchHandlers();
+            setTimeout(() => {
+                sectionsContainer.classList.remove('hidden');
+                loadInitialSections();
+            }, 1000);
+        });
+
+        async function fetchHeroData() {
+            try {
+                const res = await fetch(`${BASE_URL}/trending/all/day?api_key=${API_KEY}`);
+                const data = await res.json();
+                currentData = data.results.filter(item => item.backdrop_path || item.poster_path).slice(0, 5);
+                if(currentData.length > 0) {
+                    currentIndex = 0;
+                    renderCarouselDots();
+                    renderHero(0);
+                    initTimer();
+                }
+            } catch (err) { console.error(err); }
+        }
+
+        function renderHero(index) {
+            if (!currentData[index]) return;
+            currentIndex = index;
+            const data = currentData[index];
+            const isMovie = data.media_type ? (data.media_type === 'movie') : (data.title !== undefined);
+            
+            heroBg.style.backgroundImage = `url('${IMG_URL}${data.backdrop_path || data.poster_path}')`;
+            heroTitle.innerText = isMovie ? (data.title || data.original_title) : (data.name || data.original_name);
+            heroRating.innerText = data.vote_average ? data.vote_average.toFixed(1) : "N/A";
+            const fullDate = data.release_date || data.first_air_date || '2026';
+            heroYear.innerText = fullDate.split('-')[0];
+
+            const exists = watchlist.some(item => item.id === data.id);
+            watchlistIcon.className = exists ? 'fa-solid fa-check text-green-400 text-lg' : 'fa-solid fa-plus text-lg';
+
+            Array.from(carouselDots.children).forEach((dot, idx) => {
+                dot.className = idx === index ? 'h-1.5 w-4 bg-[#ff2a5f] rounded-full transition-all duration-300' : 'h-1.5 w-1.5 bg-gray-500 rounded-full transition-all duration-300';
+            });
+
+            heroContentBox.classList.remove('animate-fade-up');
+            void heroContentBox.offsetWidth;
+            heroContentBox.classList.add('animate-fade-up');
+
+            timelineBar.style.transition = 'none';
+            timelineBar.style.width = '0%';
+            setTimeout(() => {
+                timelineBar.style.transition = 'width 10s linear';
+                timelineBar.style.width = '100%';
+            }, 50);
+        }
+
+        function renderCarouselDots() {
+            carouselDots.innerHTML = '';
+            currentData.forEach((_, idx) => {
+                const dot = document.createElement('div');
+                dot.addEventListener('click', () => { renderHero(idx); initTimer(); });
+                carouselDots.appendChild(dot);
+            });
+        }
+
+        function initTimer() {
+            clearInterval(carouselInterval);
+            carouselInterval = setInterval(() => {
+                if(currentData.length > 0) {
+                    let next = (currentIndex + 1) % currentData.length;
+                    renderHero(next);
+                }
+            }, 10000); 
+        }
+
+        function getRandomName(type) {
+            if (type === 'trending') return trendingNames[Math.floor(Math.random() * trendingNames.length)];
+            else if (type === 'movies') return movieNames[Math.floor(Math.random() * movieNames.length)];
+            else if (type === 'tv') return tvNames[Math.floor(Math.random() * tvNames.length)];
+            return 'Watch Now';
+        }
+
+        async function loadInitialSections() {
+            if (isLoading) return;
+            isLoading = true;
+            await addSection('trending', trendingPage);
+            await addSection('movies', moviePage);
+            await addSection('tv', tvPage);
+            sectionsAdded += maxSectionsPerBatch;
+            moviePage++; tvPage++; trendingPage++;
+            isLoading = false;
+        }
+
+        async function loadMoreSections() {
+            if (isLoading) return;
+            isLoading = true;
+            loadMoreBox.classList.add('hidden');
+            await addSection('trending', trendingPage);
+            await addSection('movies', moviePage);
+            await addSection('tv', tvPage);
+            sectionsAdded += maxSectionsPerBatch;
+            moviePage++; tvPage++; trendingPage++;
+            isLoading = false;
+            setTimeout(() => { loadMoreBox.classList.remove('hidden'); }, 800);
+        }
+
+        async function addSection(type, page = 1) {
+            const randomName = getRandomName(type);
+            const sectionId = `section-${type}-${page}-${Math.random().toString(36).substring(7)}`;
+            const section = document.createElement('section');
+            section.id = sectionId;
+            section.className = 'mb-6';
+            
+            section.innerHTML = `
+                <h2 class="section-title">${randomName}</h2>
+                <div class="horizontal-carousel carousel-${sectionId}" data-type="${type}">
+                    <div class="loading-spinner"><div class="spinner"></div></div>
+                </div>
+            `;
+            sectionsContainer.appendChild(section);
+            
+            try {
+                const data = await fetchSectionData(type, page);
+                const carousel = section.querySelector(`.carousel-${sectionId}`);
+                renderHorizontalCards(data, carousel, type);
+            } catch (error) {
+                console.error(error);
+            }
+        }
+
+        async function fetchSectionData(type, page) {
+            let fetchUrl = '';
+            if (type === 'trending') fetchUrl = `${BASE_URL}/trending/all/week?api_key=${API_KEY}&page=${page}`;
+            else if (type === 'movies') fetchUrl = `${BASE_URL}/movie/popular?api_key=${API_KEY}&page=${page}`;
+            else if (type === 'tv') fetchUrl = `${BASE_URL}/tv/popular?api_key=${API_KEY}&page=${page}`;
+            const res = await fetch(fetchUrl);
+            const parsed = await res.json();
+            return parsed.results.filter(item => item.backdrop_path || item.poster_path);
+        }
+
+        function renderHorizontalCards(arr, container, ctxType) {
+            container.innerHTML = '';
+            if(!arr || arr.length === 0) return;
+
+            arr.forEach(item => {
+                const isMovie = item.media_type ? (item.media_type === 'movie') : (item.title !== undefined || ctxType === 'movies');
+                const titleText = isMovie ? (item.title || item.original_title) : (item.name || item.original_name);
+                const yearText = (item.release_date || item.first_air_date || 'N/A').split('-')[0];
+                const ratingNum = item.vote_average ? item.vote_average.toFixed(1) : '0.0';
+                const posterImg = item.poster_path ? `https://image.tmdb.org/t/p/w500${item.poster_path}` : '';
+
+                const card = document.createElement('div');
+                card.className = 'card-group';
+                card.onclick = () => openPlayer(item);
+
+                card.innerHTML = `
+                    <div class="card-poster">
+                        ${posterImg ? `<img src="${posterImg}" alt="${titleText}" loading="lazy" />` : ''}
+                        <div class="card-rating"><i class="fa-solid fa-star text-[7px]"></i> ${ratingNum}</div>
+                    </div>
+                    <div>
+                        <h3 class="card-title">${titleText}</h3>
+                        <span class="card-year">${yearText}</span>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        async function openGrid(title, type, query = '') {
+            gridWindow.classList.remove('hidden');
+            gridTitle.innerText = title;
+            gridContainer.innerHTML = '<div class="col-span-2 sm:col-span-3 text-gray-400 mt-8 text-center">Loading items...</div>';
+            document.getElementById('grid-load-more').classList.add('hidden');
+
+            currentGridType = type;
+            currentGridQuery = query;
+            currentGridPage = 1;
+            isGridLoading = false;
+
+            let fetchArr = [];
+            if (type === 'watchlist') {
+                fetchArr = watchlist;
+            } else {
+                let fetchUrl = '';
+                if(type === 'movies') fetchUrl = `${BASE_URL}/discover/movie?api_key=${API_KEY}&sort_by=popularity.desc&page=${currentGridPage}`;
+                else if(type === 'tv') fetchUrl = `${BASE_URL}/discover/tv?api_key=${API_KEY}&sort_by=popularity.desc&page=${currentGridPage}`;
+                else if(type === 'search') fetchUrl = `${BASE_URL}/search/multi?api_key=${API_KEY}&query=${encodeURIComponent(query)}&page=${currentGridPage}`;
+
+                try {
+                    const res = await fetch(fetchUrl);
+                    const parsed = await res.json();
+                    fetchArr = parsed.results.filter(item => item.backdrop_path || item.poster_path);
+                } catch(e) {
+                    gridContainer.innerHTML = '<div class="col-span-2 sm:col-span-3 text-red-400 mt-8 text-center">Error loading data.</div>';
+                    return;
+                }
+            }
+            renderGridCards(fetchArr, gridContainer, type, true);
+
+            if(type !== 'watchlist' && fetchArr.length > 0) {
+                document.getElementById('grid-load-more').classList.remove('hidden');
+            }
+        }
+
+        function renderGridCards(arr, container, ctxType, clearContainer = false) {
+            if(clearContainer) container.innerHTML = '';
+            
+            if(!arr || arr.length === 0) {
+                if(clearContainer) container.innerHTML = '<p class="col-span-2 sm:col-span-3 text-gray-500 text-sm text-center py-8">No items found.</p>';
+                return;
+            }
+
+            arr.forEach(item => {
+                const isMovie = item.media_type ? (item.media_type === 'movie') : (item.title !== undefined || ctxType === 'movies');
+                const titleText = isMovie ? (item.title || item.original_title) : (item.name || item.original_name);
+                const yearText = (item.release_date || item.first_air_date || 'N/A').split('-')[0];
+                const ratingNum = item.vote_average ? item.vote_average.toFixed(1) : '0.0';
+                const posterImg = item.poster_path ? `https://image.tmdb.org/t/p/w500${item.poster_path}` : '';
+
+                const card = document.createElement('div');
+                card.className = 'card-group w-full';
+                card.onclick = () => openPlayer(item);
+
+                card.innerHTML = `
+                    <div class="card-poster">
+                        ${posterImg ? `<img src="${posterImg}" alt="${titleText}" loading="lazy" />` : ''}
+                        <div class="card-rating"><i class="fa-solid fa-star text-[7px]"></i> ${ratingNum}</div>
+                    </div>
+                    <div>
+                        <h3 class="card-title">${titleText}</h3>
+                        <span class="card-year">${yearText}</span>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        async function loadMoreGridItems() {
+            if(isGridLoading || currentGridType === 'watchlist') return;
+            isGridLoading = true;
+            currentGridPage++;
+
+            const btn = document.querySelector('#grid-load-more button');
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> LOADING...';
+
+            let fetchUrl = '';
+            if(currentGridType === 'movies') fetchUrl = `${BASE_URL}/discover/movie?api_key=${API_KEY}&sort_by=popularity.desc&page=${currentGridPage}`;
+            else if(currentGridType === 'tv') fetchUrl = `${BASE_URL}/discover/tv?api_key=${API_KEY}&sort_by=popularity.desc&page=${currentGridPage}`;
+            else if(currentGridType === 'search') fetchUrl = `${BASE_URL}/search/multi?api_key=${API_KEY}&query=${encodeURIComponent(currentGridQuery)}&page=${currentGridPage}`;
+
+            try {
+                const res = await fetch(fetchUrl);
+                const parsed = await res.json();
+                let fetchArr = parsed.results.filter(item => item.backdrop_path || item.poster_path);
+                
+                renderGridCards(fetchArr, gridContainer, currentGridType, false);
+                
+                if(parsed.page >= parsed.total_pages || fetchArr.length === 0) {
+                    document.getElementById('grid-load-more').classList.add('hidden');
+                }
+            } catch(e) {
+                console.error(e);
+            }
+
+            btn.innerText = 'LOAD MORE';
+            isGridLoading = false;
+        }
+
+        function switchTab(tabName) {
+            ['home', 'movies', 'tv', 'watchlist'].forEach(item => {
+                const btn = document.getElementById(`nav-${item}`);
+                if(btn) {
+                    if(item === tabName) {
+                        btn.classList.add('text-[#ff2a5f]');
+                        btn.classList.remove('text-gray-500', 'hover:text-gray-300');
+                    } else {
+                        btn.classList.remove('text-[#ff2a5f]');
+                        btn.classList.add('text-gray-500', 'hover:text-gray-300');
+                    }
+                }
+            });
+            
+            if(tabName === 'home') {
+                gridWindow.classList.add('hidden');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            } else if (tabName === 'movies') { 
+                openGrid('Movies', 'movies'); 
+            } else if (tabName === 'tv') { 
+                openGrid('TV Shows', 'tv'); 
+            } else if (tabName === 'watchlist') { 
+                openGrid('My Profile', 'watchlist'); 
+            }
+        }
+
+        addWatchlistBtn.addEventListener('click', () => {
+            const currentItem = currentData[currentIndex];
+            if(!currentItem) return;
+            const idx = watchlist.findIndex(item => item.id === currentItem.id);
+            if (idx > -1) { watchlist.splice(idx, 1); watchlistIcon.className = 'fa-solid fa-plus text-lg'; } 
+            else {
+                if(!currentItem.media_type) currentItem.media_type = 'movie';
+                watchlist.push(currentItem);
+                watchlistIcon.className = 'fa-solid fa-check text-green-400 text-lg';
+            }
+            localStorage.setItem('flixly_watchlist', JSON.stringify(watchlist));
+            updateWatchlistCount();
+        });
+
+        function toggleWatchlistFromPlayer() {
+             if(!currentPlayingItem) return;
+             const id = currentPlayingItem.id;
+             const idx = watchlist.findIndex(item => item.id === id);
+             const wlIcon = document.getElementById('player-wl-icon');
+             const wlBtn = document.getElementById('floating-watchlist-btn');
+             
+             if (idx > -1) { 
+                 watchlist.splice(idx, 1); 
+                 wlIcon.className = 'fa-solid fa-plus'; 
+                 wlBtn.classList.remove('bg-[#ff2a5f]'); 
+                 wlBtn.classList.add('bg-white/10'); 
+             } else {
+                 if(!currentPlayingItem.media_type) currentPlayingItem.media_type = currentPlayingItem.title ? 'movie' : 'tv';
+                 watchlist.push(currentPlayingItem);
+                 wlIcon.className = 'fa-solid fa-check'; 
+                 wlBtn.classList.add('bg-[#ff2a5f]'); 
+                 wlBtn.classList.remove('bg-white/10'); 
+             }
+             localStorage.setItem('flixly_watchlist', JSON.stringify(watchlist));
+             updateWatchlistCount();
+        }
+
+        function updateWatchlistCount() {
+            const countBadge = document.getElementById('watchlist-count');
+            if(countBadge) {
+                countBadge.innerText = watchlist.length;
+                if(watchlist.length > 0) countBadge.classList.remove('hidden'); else countBadge.classList.add('hidden');
+            }
+        }
+
+        function setupSearchHandlers() {
+            document.getElementById('toggle-search-btn').addEventListener('click', toggleSearchUI);
+            searchInput.addEventListener('keyup', (e) => { if(e.key === 'Enter') performSearch(); });
+            document.getElementById('search-query-btn').addEventListener('click', performSearch);
+        }
+
+        function toggleSearchUI() {
+            if (searchContainer.classList.contains('hidden')) {
+                searchContainer.classList.remove('hidden'); searchInput.focus(); searchIcon.className = 'fa-solid fa-xmark';
+            } else {
+                searchContainer.classList.add('hidden'); searchIcon.className = 'fa-solid fa-magnifying-glass'; searchInput.value = '';
+            }
+        }
+
+        function performSearch() {
+            const q = searchInput.value.trim();
+            if(q) { openGrid(`Search: ${q}`, 'search', q); toggleSearchUI(); }
+        }
+
+        playBtn.addEventListener('click', () => {
+            if(currentData[currentIndex]) openPlayer(currentData[currentIndex]);
+        });
+
+        async function renderTvShowSelector(details) {
+            const tvSelector = document.getElementById('tv-show-selector');
+            tvSelector.classList.remove('hidden');
+
+            const seasons = details.seasons.filter(s => s.season_number > 0);
+            if(seasons.length === 0) seasons.push(...details.seasons);
+
+            const seasonSelect = document.getElementById('season-select');
+            seasonSelect.innerHTML = seasons.map(s => `<option value="${s.season_number}">Season ${s.season_number}</option>`).join('');
+
+            if(seasons.length > 0) {
+                selectedSeason = seasons[0].season_number;
+                await fetchAndPopulateEpisodes(details.id, selectedSeason);
+            }
+        }
+
+        async function fetchAndPopulateEpisodes(tvId, seasonNum) {
+            const epSelect = document.getElementById('episode-select');
+            epSelect.innerHTML = '<option>Loading...</option>';
+            try {
+                const res = await fetch(`${BASE_URL}/tv/${tvId}/season/${seasonNum}?api_key=${API_KEY}`);
+                const data = await res.json();
+                currentEpisodesData = data.episodes || [];
+                
+                if(currentEpisodesData.length > 0) {
+                    epSelect.innerHTML = currentEpisodesData.map(e => `<option value="${e.episode_number}">Ep ${e.episode_number}</option>`).join('');
+                    selectedEpisode = currentEpisodesData[0].episode_number;
+                    updateEpisodeCard(currentEpisodesData[0]);
+                } else {
+                    epSelect.innerHTML = '<option>No episodes</option>';
+                    selectedEpisode = 1;
+                    updateEpisodeCard({ name: "N/A", overview: "No data available." });
+                }
+                changeServer(1);
+            } catch(e) { console.error(e); }
+        }
+
+        function onSeasonChange() {
+            selectedSeason = document.getElementById('season-select').value;
+            fetchAndPopulateEpisodes(currentPlayingItem.id, selectedSeason);
+        }
+
+        function onEpisodeChange() {
+            selectedEpisode = document.getElementById('episode-select').value;
+            const epData = currentEpisodesData.find(e => e.episode_number == selectedEpisode);
+            if(epData) updateEpisodeCard(epData);
+            changeServer(1); 
+        }
+
+        function updateEpisodeCard(ep) {
+            const imgEl = document.getElementById('ep-img');
+            imgEl.src = ep.still_path ? IMG_URL + ep.still_path : 'https://placehold.co/400x225/111/444?text=No+Image';
+            document.getElementById('ep-title').innerText = ep.name || `Episode ${ep.episode_number}`;
+            document.getElementById('ep-desc').innerText = ep.overview || 'No description available.';
+        }
+
+        async function openPlayer(item, fallbackType = null) {
+            currentPlayingItem = item;
+            const isMovie = item.media_type ? (item.media_type === 'movie') : (fallbackType === 'movie' || item.title !== undefined);
+            const typePath = isMovie ? 'movie' : 'tv';
+            const id = item.id;
+            
+            document.getElementById('player-view').classList.remove('hidden');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            
+            const exists = watchlist.some(x => x.id === id);
+            const wlIcon = document.getElementById('player-wl-icon');
+            const wlBtn = document.getElementById('floating-watchlist-btn');
+            if(exists) { wlIcon.className = 'fa-solid fa-check'; wlBtn.classList.add('bg-[#ff2a5f]'); wlBtn.classList.remove('bg-white/10'); } 
+            else { wlIcon.className = 'fa-solid fa-plus'; wlBtn.classList.remove('bg-[#ff2a5f]'); wlBtn.classList.add('bg-white/10'); }
+
+            document.getElementById('tv-show-selector').classList.add('hidden'); 
+            const infoContainer = document.getElementById('detailed-info-container');
+            infoContainer.innerHTML = '<div class="loading-spinner"><div class="spinner"></div></div>';
+
+            try {
+                const res = await fetch(`${BASE_URL}/${typePath}/${id}?api_key=${API_KEY}&append_to_response=credits,recommendations`);
+                const details = await res.json();
+                
+                if(!isMovie && details.seasons) {
+                    await renderTvShowSelector(details);
+                } else {
+                    changeServer(1);
+                }
+
+                const titleText = isMovie ? (details.title || details.original_title) : (details.name || details.original_name);
+                const yearText = (details.release_date || details.first_air_date || 'N/A').split('-')[0];
+                const overview = details.overview || "No description available.";
+                
+                const castHtml = (details.credits?.cast || []).slice(0, 8).map(c => `
+                    <div class="flex flex-col items-center min-w-[65px] gap-1 shrink-0">
+                        <div class="w-[55px] h-[55px] rounded-full bg-white/10 overflow-hidden border border-white/5">
+                            <img src="${c.profile_path ? IMG_URL+c.profile_path : ''}" class="w-full h-full object-cover" loading="lazy" onerror="this.style.display='none'">
+                        </div>
+                        <p class="text-[9px] font-bold text-center line-clamp-1 mt-1 text-white">${c.name}</p>
+                    </div>
+                `).join('');
+                
+                const recData = (details.recommendations?.results?.length > 0) ? details.recommendations.results : [];
+
+                infoContainer.innerHTML = `
+                    <h1 class="text-2xl font-black uppercase tracking-wider mb-2 mt-4 text-white">${titleText}</h1>
+                    <div class="flex flex-wrap items-center gap-2 mb-4">
+                        <span class="bg-white/10 text-gray-300 text-[10px] font-bold px-2 py-1 rounded-md">${yearText}</span>
+                        <span class="bg-amber-400/20 text-amber-400 text-[10px] font-bold px-2 py-1 rounded-md"><i class="fa-solid fa-star"></i> ${details.vote_average?.toFixed(1) || '0.0'}</span>
+                    </div>
+                    <p class="text-gray-400 text-[11px] leading-relaxed mb-6">${overview}</p>
+                    ${castHtml ? `<div class="mb-6"><h3 class="text-[10px] font-bold text-gray-500 mb-3 uppercase">Cast</h3><div class="flex gap-3 overflow-x-auto hide-scroll pb-2">${castHtml}</div></div>` : ''}
+                    ${recData.length > 0 ? `
+                        <div class="mt-6 mb-4">
+                            <h3 class="text-[10px] font-bold text-gray-500 mb-3 uppercase">Similar Titles</h3>
+                            <div class="horizontal-carousel" id="more-like-this-carousel"></div>
+                        </div>
+                    ` : ''}
+                `;
+
+                if(recData.length > 0) {
+                    renderHorizontalCards(recData.slice(0, 8), document.getElementById('more-like-this-carousel'), typePath);
+                }
+            } catch (error) {
+                infoContainer.innerHTML = '<div class="text-red-400 text-sm py-4">Error loading details.</div>';
+            }
+        }
+
+        function changeServer(serverNum) {
+            if(!currentPlayingItem) return;
+
+            for(let i=1; i<=3; i++) {
+                const btn = document.getElementById(`btn-server-${i}`);
+                if(btn) {
+                    if(i === serverNum) {
+                        btn.classList.add('bg-[#ff2a5f]', 'border-[#ff2a5f]', 'text-white');
+                        btn.classList.remove('bg-white/5', 'border-white/10', 'text-gray-300');
+                    } else {
+                        btn.classList.remove('bg-[#ff2a5f]', 'border-[#ff2a5f]', 'text-white');
+                        btn.classList.add('bg-white/5', 'border-white/10', 'text-gray-300');
+                    }
+                }
+            }
+
+            const isMovie = currentPlayingItem.media_type ? (currentPlayingItem.media_type === 'movie') : (currentPlayingItem.title !== undefined);
+            const id = currentPlayingItem.id;
+            let targetUrl = '';
+            
+            if (isMovie) {
+                if(serverNum === 1) targetUrl = `https://vidsrc.me/embed/movie?tmdb=${id}`;
+                else if(serverNum === 2) targetUrl = `https://vidlink.pro/movie/${id}`;
+                else if(serverNum === 3) targetUrl = `https://embed.smashystream.com/playere.php?tmdb=${id}`;
+            } else {
+                if(serverNum === 1) targetUrl = `https://vidsrc.me/embed/tv?tmdb=${id}&season=${selectedSeason}&episode=${selectedEpisode}`;
+                else if(serverNum === 2) targetUrl = `https://vidlink.pro/tv/${id}/${selectedSeason}/${selectedEpisode}`;
+                else if(serverNum === 3) targetUrl = `https://embed.smashystream.com/playere.php?tmdb=${id}&season=${selectedSeason}&episode=${selectedEpisode}`;
+            }
+
+            const iframe = document.getElementById('video-iframe');
+            iframe.src = targetUrl;
+        }
+
+        function closePlayer() {
+            document.getElementById('player-view').classList.add('hidden');
+            document.getElementById('video-iframe').src = '';
+            currentPlayingItem = null;
+        }
+
+        // --- FULLSCREEN AUTO-ROTATE & MULTI-FIT LOGIC ---
+        const handleFullscreen = () => {
+            const isFullscreen = document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement || document.msFullscreenElement;
+            const fitBtn = document.getElementById('fit-btn');
+            const iframe = document.getElementById('video-iframe');
+
+            if (isFullscreen) {
+                if (screen.orientation && screen.orientation.lock) {
+                    screen.orientation.lock('landscape').catch(err => console.log('Rotation lock failed: ', err));
+                }
+                if (fitBtn) fitBtn.classList.remove('hidden');
+            } else {
+                if (screen.orientation && screen.orientation.unlock) {
+                    screen.orientation.unlock();
+                }
+                // Hide button and reset state on exit
+                if (fitBtn) fitBtn.classList.add('hidden');
+                
+                fitMode = 0; // Reset to Fit mode
+                if (iframe) iframe.style.transform = 'scale(1)';
+                if (fitBtn) fitBtn.innerHTML = '<i class="fa-solid fa-compress"></i> Fit';
+            }
+        };
+
+        document.addEventListener('fullscreenchange', handleFullscreen);
+        document.addEventListener('webkitfullscreenchange', handleFullscreen);
+        document.addEventListener('mozfullscreenchange', handleFullscreen);
+
+        function forceCustomFullscreen() {
+            const container = document.getElementById('video-container');
+            
+            if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+                if (container.requestFullscreen) container.requestFullscreen();
+                else if (container.webkitRequestFullscreen) container.webkitRequestFullscreen();
+                else if (container.msRequestFullscreen) container.msRequestFullscreen();
+            } else {
+                if (document.exitFullscreen) document.exitFullscreen();
+                else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+                else if (document.msExitFullscreen) document.msExitFullscreen();
+            }
+        }
+
+        // --- 3-WAY TOGGLE FIT SCREEN FUNCTION ---
+        function toggleFitScreen() {
+            const iframe = document.getElementById('video-iframe');
+            const btn = document.getElementById('fit-btn');
+            
+            // Cycle through 0 (Fit), 1 (Stretch), 2 (Crop)
+            fitMode = (fitMode + 1) % 3;
+
+            if (fitMode === 0) {
+                // FIT (Original 16:9)
+                iframe.style.transform = 'scale(1)';
+                btn.innerHTML = '<i class="fa-solid fa-compress"></i> Fit';
+            } 
+            else if (fitMode === 1) {
+                // STRETCH (Stretches horizontally to remove side black bars, distorts ratio slightly)
+                iframe.style.transform = 'scaleX(1.25) scaleY(1)';
+                btn.innerHTML = '<i class="fa-solid fa-arrows-left-right"></i> Stretch';
+            } 
+            else if (fitMode === 2) {
+                // CROP (Zooms in to fill screen, maintains aspect ratio but crops top/bottom)
+                iframe.style.transform = 'scale(1.25)';
+                btn.innerHTML = '<i class="fa-solid fa-crop-simple"></i> Crop';
+            }
+        }
+    </script>
+</body>
+</html>
